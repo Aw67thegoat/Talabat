@@ -188,7 +188,7 @@
         .history-btn { background-color: var(--primary-light); color: var(--primary); }
         .settings-btn { background-color: var(--control-bg); color: var(--text); border: 1px solid var(--border); }
         .admin-btn { background-color: var(--primary-light); color: var(--admin-color); }
-        .logout-btn { background-color: var(--control-bg); color: var(--danger); border: 1px solid var(--border); }
+        .logout-btn { background-color: #fed7d7; color: var(--danger); }
 
         .container { max-width: 600px; margin: 20px auto; padding: 0 16px; }
 
@@ -516,7 +516,7 @@
                 <button class="admin-btn" id="admin-action-btn">Admin</button>
                 <button class="history-btn" id="open-history-btn">History</button>
                 <button class="settings-btn" id="open-settings-btn">Settings</button>
-                <button class="logout-btn" id="logout-btn">Exit</button>
+                <button class="logout-btn" id="logout-btn">Logout</button>
             </div>
         </header>
 
@@ -687,6 +687,9 @@
         let currentEditingItemId = null;
         let currentSearchQuery = "";
 
+        // Session Persistence Key
+        const SESSION_KEY = "bedos_orders_saved_user";
+
         // Theme Toggle Manager
         function initTheme() {
             const savedTheme = localStorage.getItem('appTheme') || 'light';
@@ -750,11 +753,30 @@
 
         function loadAccountData(accountName, data) {
             currentAccountName = accountName;
+            localStorage.setItem(SESSION_KEY, accountName);
             activeOrders = data.activeOrders || [];
             historyOrders = data.historyOrders || [];
             document.getElementById('current-user-display').innerText = `Account: ${accountName}`;
             updateGridCounts();
             renderActiveList();
+        }
+
+        async function checkSavedLogin() {
+            const savedUsername = localStorage.getItem(SESSION_KEY);
+            if (!savedUsername) return;
+
+            try {
+                const doc = await db.collection("accounts").doc(savedUsername).get();
+                if (doc.exists) {
+                    loadAccountData(savedUsername, doc.data());
+                    document.getElementById('auth-screen').style.display = 'none';
+                    document.getElementById('app-screen').style.display = 'block';
+                } else {
+                    localStorage.removeItem(SESSION_KEY);
+                }
+            } catch (err) {
+                console.error("Auto-login error:", err);
+            }
         }
 
         function updateQuantity(id, change, itemName, itemImg) {
@@ -1115,6 +1137,7 @@
             initTheme();
             listenToCatalogChanges();
             listenToRegularItems();
+            checkSavedLogin();
 
             // Search Bar Actions
             const searchInput = document.getElementById('catalog-search-input');
@@ -1245,6 +1268,7 @@
                     await db.collection("accounts").doc(currentAccountName).delete();
 
                     currentAccountName = newName;
+                    localStorage.setItem(SESSION_KEY, newName);
                     document.getElementById('current-user-display').innerText = `Account: ${newName}`;
                     document.getElementById('edit-username-input').value = '';
                     document.getElementById('settings-modal').style.display = 'none';
@@ -1273,6 +1297,7 @@
 
                 try {
                     await db.collection("accounts").doc(currentAccountName).delete();
+                    localStorage.removeItem(SESSION_KEY);
                     currentAccountName = null;
                     document.getElementById('settings-modal').style.display = 'none';
                     document.getElementById('app-screen').style.display = 'none';
@@ -1293,6 +1318,7 @@
             // Logout handle
             document.getElementById('logout-btn').addEventListener('click', async () => {
                 await saveAccountToFirebase();
+                localStorage.removeItem(SESSION_KEY);
                 currentAccountName = null;
                 isAdmin = false;
                 currentSearchQuery = "";
