@@ -255,31 +255,34 @@
             background-color: var(--control-bg);
         }
 
-        .item-name { font-weight: 600; font-size: 15px; margin-bottom: 12px; }
+        .item-name { font-weight: 600; font-size: 15px; margin-bottom: 12px; flex-grow: 1; }
 
-        .controls {
+        .order-action-btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 10px;
+            border: none;
+            background-color: var(--primary-light);
+            color: var(--primary);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
             display: flex;
             align-items: center;
-            gap: 16px;
-            background: var(--control-bg);
-            padding: 4px 8px;
-            border-radius: 20px;
-            border: 1px solid var(--border);
+            justify-content: center;
+            gap: 6px;
+            transition: background-color 0.2s;
         }
 
-        .controls button {
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
-            border: none;
-            background: var(--card-bg);
-            color: var(--text);
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
+        .order-action-btn:hover {
+            background-color: var(--primary);
+            color: white;
         }
 
-        .count { font-size: 15px; font-weight: 700; min-width: 20px; }
+        .order-action-btn.added {
+            background-color: var(--success);
+            color: white;
+        }
 
         .admin-controls {
             display: none;
@@ -757,7 +760,7 @@
             activeOrders = data.activeOrders || [];
             historyOrders = data.historyOrders || [];
             document.getElementById('current-user-display').innerText = `Account: ${accountName}`;
-            updateGridCounts();
+            renderGridItems();
             renderActiveList();
         }
 
@@ -779,15 +782,14 @@
             }
         }
 
-        function updateQuantity(id, change, itemName, itemImg) {
-            let existingItem = activeOrders.find(item => item.id === id && !item.isCustom);
+        function toggleOrderItem(id, itemName, itemImg) {
+            let existingIndex = activeOrders.findIndex(item => item.id === id && !item.isCustom);
 
-            if (existingItem) {
-                existingItem.qty += change;
-                if (existingItem.qty <= 0) {
-                    activeOrders = activeOrders.filter(item => item !== existingItem);
-                }
-            } else if (change > 0) {
+            if (existingIndex > -1) {
+                // Remove if already ordered
+                activeOrders.splice(existingIndex, 1);
+            } else {
+                // Add item with quantity 1
                 activeOrders.push({
                     id: id,
                     name: itemName,
@@ -798,7 +800,8 @@
                 });
             }
             saveAccountToFirebase();
-            updateGridCounts();
+            renderGridItems();
+            renderRegularItems();
             renderActiveList();
         }
 
@@ -806,31 +809,16 @@
             const customName = prompt("Enter custom item name:");
             if (!customName || customName.trim() === "") return;
 
-            const customQtyString = prompt(`How many "${customName}" do you want to add?`, "1");
-            const customQty = parseInt(customQtyString, 10);
-            if (isNaN(customQty) || customQty <= 0) {
-                alert("Please enter a valid quantity number.");
-                return;
-            }
-
             activeOrders.push({
                 id: "custom_" + Date.now(),
                 name: customName.trim(),
-                qty: customQty,
+                qty: 1,
                 isCustom: true,
                 img: "",
                 key: "custom_" + Date.now() + "_" + Math.random().toString(36).substr(2, 4)
             });
             saveAccountToFirebase();
             renderActiveList();
-        }
-
-        function updateGridCounts() {
-            catalogItems.forEach((item) => {
-                const countEl = document.getElementById(`count-${item.id}`);
-                const match = activeOrders.find(o => o.id === item.id && !o.isCustom);
-                if (countEl) countEl.innerText = match ? match.qty : '0';
-            });
         }
 
         function renderGridItems() {
@@ -847,16 +835,16 @@
             }
 
             filteredItems.forEach((item) => {
+                const isAlreadyOrdered = activeOrders.some(o => o.id === item.id && !o.isCustom);
+                const btnText = isAlreadyOrdered ? "✓ Ordered" : "+ Order";
+                const btnClass = isAlreadyOrdered ? "order-action-btn added" : "order-action-btn";
+
                 const card = document.createElement('div');
                 card.className = 'item-card';
                 card.innerHTML = `
                     <img src="${item.img}" alt="${item.name}" onerror="this.src='https://via.placeholder.com/150/e6f2ff/0076ff?text=${item.id}'">
                     <div class="item-name">${item.name}</div>
-                    <div class="controls">
-                        <button id="minus-${item.id}">-</button>
-                        <span class="count" id="count-${item.id}">0</span>
-                        <button id="plus-${item.id}">+</button>
-                    </div>
+                    <button class="${btnClass}" id="order-btn-${item.id}">${btnText}</button>
                     <div class="admin-controls" id="admin-controls-${item.id}" style="display: ${isAdmin ? 'flex' : 'none'};">
                         <button class="admin-edit-btn" id="edit-${item.id}">Edit</button>
                         <button class="admin-delete-btn" id="delete-${item.id}">Delete</button>
@@ -864,16 +852,13 @@
                 `;
                 grid.appendChild(card);
 
-                card.querySelector(`#minus-${item.id}`).addEventListener('click', () => updateQuantity(item.id, -1, item.name, item.img));
-                card.querySelector(`#plus-${item.id}`).addEventListener('click', () => updateQuantity(item.id, 1, item.name, item.img));
+                card.querySelector(`#order-btn-${item.id}`).addEventListener('click', () => toggleOrderItem(item.id, item.name, item.img));
 
                 if (isAdmin) {
                     card.querySelector(`#edit-${item.id}`).addEventListener('click', () => openAdminEditModal(item));
                     card.querySelector(`#delete-${item.id}`).addEventListener('click', () => deleteCatalogItem(item.id));
                 }
             });
-
-            updateGridCounts();
         }
 
         function renderActiveList() {
@@ -900,7 +885,6 @@
                         ${mediaElement}
                         <div>
                             <strong>${item.name}</strong>
-                            <span class="qty-badge">x${item.qty}</span>
                         </div>
                     </div>
                     <div class="circle-checkbox" id="check-${item.key}"></div>
@@ -916,7 +900,8 @@
                             completedAt: new Date().getTime()
                         });
                         saveAccountToFirebase();
-                        updateGridCounts();
+                        renderGridItems();
+                        renderRegularItems();
                         renderActiveList();
                     }, 400);
                 });
@@ -947,10 +932,19 @@
             }
 
             regularItems.forEach((item) => {
+                const isAlreadyOrdered = activeOrders.some(o => o.id === item.id && !o.isCustom);
+                const btnText = isAlreadyOrdered ? "✓ Ordered" : "+ Order";
+                const btnClass = isAlreadyOrdered ? "order-action-btn added" : "order-action-btn";
+
                 const row = document.createElement('div');
                 row.className = 'list-item';
 
-                const deleteBtn = isAdmin ? `<button class="admin-delete-btn" style="max-width: 70px;" id="del-reg-${item.id}">Delete</button>` : '';
+                let rightActions = `
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <button class="${btnClass}" style="width: auto; padding: 6px 14px;" id="reg-order-${item.id}">${btnText}</button>
+                        ${isAdmin ? `<button class="admin-delete-btn" style="max-width: 70px;" id="del-reg-${item.id}">Delete</button>` : ''}
+                    </div>
+                `;
 
                 row.innerHTML = `
                     <div class="list-item-left">
@@ -959,9 +953,11 @@
                             <strong>${item.name}</strong>
                         </div>
                     </div>
-                    ${deleteBtn}
+                    ${rightActions}
                 `;
                 container.appendChild(row);
+
+                row.querySelector(`#reg-order-${item.id}`).addEventListener('click', () => toggleOrderItem(item.id, item.name, item.img));
 
                 if (isAdmin) {
                     const delBtn = row.querySelector(`#del-reg-${item.id}`);
@@ -1029,7 +1025,6 @@
                         ${mediaElement}
                         <div>
                             <strong>${item.name}</strong>
-                            <span class="qty-badge" style="background-color: var(--primary-light); color: var(--success);">x${item.qty}</span>
                             <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Checked at: ${timeString}</div>
                         </div>
                     </div>
@@ -1361,7 +1356,7 @@
                 document.getElementById('list-view').style.display = 'none';
                 document.getElementById('nav-order').classList.add('active');
                 document.getElementById('nav-list').classList.remove('active');
-                document.getElementById('page-title').innerText = "Order";
+                document.getElementById('page-title').innerText = "Bedo's Orders";
                 document.getElementById('header-custom-btn').style.display = 'block';
             });
 
