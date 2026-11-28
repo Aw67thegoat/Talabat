@@ -395,25 +395,50 @@
 
         .modal-content {
             background: var(--card-bg);
-            padding: 24px;
+            padding: 0 24px 24px 24px;
             border-radius: 16px;
             width: 100%;
             max-width: 450px;
             max-height: 75vh;
             overflow-y: auto;
             border: 1px solid var(--border);
+            position: relative;
         }
 
         .modal-header {
+            position: sticky;
+            top: 0;
+            background-color: var(--card-bg);
+            z-index: 5;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            padding: 20px 0 12px 0;
             margin-bottom: 20px;
             border-bottom: 1px solid var(--border);
-            padding-bottom: 12px;
         }
 
-        .close-modal { background: none; border: none; font-size: 24px; color: var(--text); cursor: pointer; }
+        .modal-header h3 { margin: 0; }
+
+        .close-modal {
+            background: var(--control-bg);
+            border: 1px solid var(--border);
+            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            line-height: 1;
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        .close-modal:hover {
+            background-color: var(--border);
+        }
+
         .empty-msg { text-align: center; color: var(--text-muted); margin-top: 40px; }
         
         .danger-btn {
@@ -520,7 +545,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3>Regular Items</h3>
-                <button class="close-modal" id="close-regular-btn">&times;</button>
+                <button class="close-modal" id="close-regular-btn" title="Close">&times;</button>
             </div>
 
             <!-- Admin Section to Add Item to Regular List -->
@@ -541,7 +566,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3>History (Past 30 Mins)</h3>
-                <button class="close-modal" id="close-history-btn">&times;</button>
+                <button class="close-modal" id="close-history-btn" title="Close">&times;</button>
             </div>
             <div id="history-list"></div>
         </div>
@@ -552,7 +577,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3>Account Settings</h3>
-                <button class="close-modal" id="close-settings-btn">&times;</button>
+                <button class="close-modal" id="close-settings-btn" title="Close">&times;</button>
             </div>
             <div class="form-group">
                 <label for="edit-username-input">Update Account Name</label>
@@ -575,7 +600,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3 id="admin-modal-title">Add Item to Catalog</h3>
-                <button class="close-modal" id="close-admin-item-btn">&times;</button>
+                <button class="close-modal" id="close-admin-item-btn" title="Close">&times;</button>
             </div>
             <div class="form-group">
                 <label for="admin-item-name">Item Name</label>
@@ -1293,6 +1318,15 @@
             });
             document.getElementById('close-settings-btn').addEventListener('click', () => {
                 document.getElementById('settings-modal').style.display = 'none';
+            });
+
+            // Close modal when clicking outside modal-content
+            document.querySelectorAll('.modal').forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.style.display = 'none';
+                    }
+                });
             });
 
             // Nav Tabs Switcher
