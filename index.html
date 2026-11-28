@@ -6,7 +6,7 @@
     <title>Bedo's Orders - Multi-Account</title>
 
     <!-- Favicon Configuration -->
-    <link rel="icon" type="image/png" href="lol.png">
+    <link rel="icon" type="image/png" href="favicon.png">
 
     <style>
         :root {
@@ -191,6 +191,42 @@
         .logout-btn { background-color: var(--control-bg); color: var(--danger); border: 1px solid var(--border); }
 
         .container { max-width: 600px; margin: 20px auto; padding: 0 16px; }
+
+        /* Search Bar */
+        .search-wrapper {
+            position: relative;
+            margin-bottom: 16px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 38px 12px 14px;
+            font-size: 15px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            background: var(--card-bg);
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary);
+        }
+
+        .search-clear-btn {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            font-size: 20px;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: none;
+            padding: 0 6px;
+        }
 
         .grid {
             display: grid;
@@ -461,6 +497,10 @@
 
         <div class="container">
             <div id="order-view">
+                <div class="search-wrapper">
+                    <input type="text" id="catalog-search-input" class="search-input" placeholder="Search items...">
+                    <button class="search-clear-btn" id="search-clear-btn" title="Clear search">&times;</button>
+                </div>
                 <div class="grid" id="items-grid"></div>
             </div>
 
@@ -620,6 +660,7 @@
         let historyOrders = [];
         let isAdmin = false;
         let currentEditingItemId = null;
+        let currentSearchQuery = "";
 
         // Theme Toggle Manager
         function initTheme() {
@@ -749,7 +790,16 @@
             const grid = document.getElementById('items-grid');
             grid.innerHTML = '';
 
-            catalogItems.forEach((item) => {
+            const filteredItems = catalogItems.filter(item =>
+                item.name.toLowerCase().includes(currentSearchQuery.toLowerCase())
+            );
+
+            if (filteredItems.length === 0) {
+                grid.innerHTML = '<div class="empty-msg" style="grid-column: 1 / -1;">No items match your search.</div>';
+                return;
+            }
+
+            filteredItems.forEach((item) => {
                 const card = document.createElement('div');
                 card.className = 'item-card';
                 card.innerHTML = `
@@ -1041,6 +1091,23 @@
             listenToCatalogChanges();
             listenToRegularItems();
 
+            // Search Bar Actions
+            const searchInput = document.getElementById('catalog-search-input');
+            const searchClearBtn = document.getElementById('search-clear-btn');
+
+            searchInput.addEventListener('input', (e) => {
+                currentSearchQuery = e.target.value.trim();
+                searchClearBtn.style.display = currentSearchQuery.length > 0 ? 'block' : 'none';
+                renderGridItems();
+            });
+
+            searchClearBtn.addEventListener('click', () => {
+                currentSearchQuery = "";
+                searchInput.value = "";
+                searchClearBtn.style.display = 'none';
+                renderGridItems();
+            });
+
             // Theme Toggle Action
             document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
 
@@ -1203,6 +1270,9 @@
                 await saveAccountToFirebase();
                 currentAccountName = null;
                 isAdmin = false;
+                currentSearchQuery = "";
+                document.getElementById('catalog-search-input').value = "";
+                document.getElementById('search-clear-btn').style.display = 'none';
                 document.getElementById('admin-badge-indicator').style.display = 'none';
                 document.getElementById('admin-action-btn').innerText = "Admin";
                 document.getElementById('admin-regular-controls').style.display = 'none';
