@@ -292,8 +292,15 @@
             color: white;
         }
 
-        .storage-display {
+        .storage-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 6px;
             width: 100%;
+        }
+
+        .storage-display {
+            flex-grow: 1;
             padding: 10px;
             border-radius: 10px;
             border: 1px dashed #d69e2e;
@@ -305,6 +312,27 @@
             text-align: center;
         }
         [data-theme="dark"] .storage-display {
+            background-color: #3b3012;
+            color: #f6e05e;
+            border-color: #d69e2e;
+        }
+
+        .info-badge-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1px solid #d69e2e;
+            background-color: #feebc8;
+            color: #744210;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        [data-theme="dark"] .info-badge-btn {
             background-color: #3b3012;
             color: #f6e05e;
             border-color: #d69e2e;
@@ -705,6 +733,7 @@
         let activeOrders = [];
         let historyOrders = [];
         let storageCounts = {};
+        let storageTimestamps = {};
         let isStorageMode = false;
         let isAdmin = false;
         let currentEditingItemId = null;
@@ -768,7 +797,8 @@
                 await db.collection("accounts").doc(currentAccountName).set({
                     activeOrders: activeOrders,
                     historyOrders: historyOrders,
-                    storageCounts: storageCounts
+                    storageCounts: storageCounts,
+                    storageTimestamps: storageTimestamps
                 }, { merge: true });
             } catch (err) {
                 console.error("Firebase save error: ", err);
@@ -781,6 +811,7 @@
             activeOrders = data.activeOrders || [];
             historyOrders = data.historyOrders || [];
             storageCounts = data.storageCounts || {};
+            storageTimestamps = data.storageTimestamps || {};
             document.getElementById('current-user-display').innerText = `Account: ${accountName}`;
             renderGridItems();
             renderActiveList();
@@ -832,13 +863,25 @@
 
             if (inputVal.trim() === "") {
                 delete storageCounts[id];
+                delete storageTimestamps[id];
             } else {
                 const num = parseInt(inputVal, 10);
                 storageCounts[id] = isNaN(num) ? inputVal : num;
+                storageTimestamps[id] = new Date().toLocaleString();
             }
 
             saveAccountToFirebase();
             renderGridItems();
+            renderRegularItems();
+        }
+
+        function showStorageInfo(id, itemName) {
+            const timeVal = storageTimestamps[id];
+            if (timeVal) {
+                alert(`"${itemName}" was last counted on: ${timeVal}`);
+            } else {
+                alert(`"${itemName}" has not been counted yet (uncounted).`);
+            }
         }
 
         function addCustomItem() {
@@ -877,7 +920,12 @@
                 let actionElement = '';
                 if (isStorageMode) {
                     const countVal = storageCounts[item.id] !== undefined ? storageCounts[item.id] : "(uncounted)";
-                    actionElement = `<div class="storage-display" id="storage-${item.id}">Stock: ${countVal}</div>`;
+                    actionElement = `
+                        <div class="storage-wrapper">
+                            <div class="storage-display" id="storage-${item.id}">Stock: ${countVal}</div>
+                            <button class="info-badge-btn" id="info-${item.id}" title="View counted date">i</button>
+                        </div>
+                    `;
                 } else {
                     const isAlreadyOrdered = activeOrders.some(o => o.id === item.id && !o.isCustom);
                     const btnText = isAlreadyOrdered ? "✓ Ordered" : "+ Order";
@@ -898,6 +946,7 @@
 
                 if (isStorageMode) {
                     card.querySelector(`#storage-${item.id}`).addEventListener('click', () => updateStorageCount(item.id, item.name));
+                    card.querySelector(`#info-${item.id}`).addEventListener('click', () => showStorageInfo(item.id, item.name));
                 } else {
                     card.querySelector(`#order-btn-${item.id}`).addEventListener('click', () => toggleOrderItem(item.id, item.name, item.img));
                 }
@@ -980,19 +1029,30 @@
             }
 
             regularItems.forEach((item) => {
-                const isAlreadyOrdered = activeOrders.some(o => o.id === item.id && !o.isCustom);
-                const btnText = isAlreadyOrdered ? "✓ Ordered" : "+ Order";
-                const btnClass = isAlreadyOrdered ? "order-action-btn added" : "order-action-btn";
-
                 const row = document.createElement('div');
                 row.className = 'list-item';
 
-                let rightActions = `
-                    <div style="display: flex; gap: 8px; align-items: center;">
-                        <button class="${btnClass}" style="width: auto; padding: 6px 14px;" id="reg-order-${item.id}">${btnText}</button>
-                        ${isAdmin ? `<button class="admin-delete-btn" style="max-width: 70px;" id="del-reg-${item.id}">Delete</button>` : ''}
-                    </div>
-                `;
+                let rightActions = '';
+                if (isStorageMode) {
+                    const countVal = storageCounts[item.id] !== undefined ? storageCounts[item.id] : "(uncounted)";
+                    rightActions = `
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <button class="storage-display" style="padding: 6px 12px; font-size: 12px;" id="reg-storage-${item.id}">Stock: ${countVal}</button>
+                            <button class="info-badge-btn" style="width: 30px; height: 30px; font-size: 12px;" id="reg-info-${item.id}">i</button>
+                        </div>
+                    `;
+                } else {
+                    const isAlreadyOrdered = activeOrders.some(o => o.id === item.id && !o.isCustom);
+                    const btnText = isAlreadyOrdered ? "✓ Ordered" : "+ Order";
+                    const btnClass = isAlreadyOrdered ? "order-action-btn added" : "order-action-btn";
+
+                    rightActions = `
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <button class="${btnClass}" style="width: auto; padding: 6px 14px;" id="reg-order-${item.id}">${btnText}</button>
+                            ${isAdmin ? `<button class="admin-delete-btn" style="max-width: 70px;" id="del-reg-${item.id}">Delete</button>` : ''}
+                        </div>
+                    `;
+                }
 
                 row.innerHTML = `
                     <div class="list-item-left">
@@ -1005,12 +1065,16 @@
                 `;
                 container.appendChild(row);
 
-                row.querySelector(`#reg-order-${item.id}`).addEventListener('click', () => toggleOrderItem(item.id, item.name, item.img));
-
-                if (isAdmin) {
-                    const delBtn = row.querySelector(`#del-reg-${item.id}`);
-                    if (delBtn) {
-                        delBtn.addEventListener('click', () => removeRegularItem(item.id));
+                if (isStorageMode) {
+                    row.querySelector(`#reg-storage-${item.id}`).addEventListener('click', () => updateStorageCount(item.id, item.name));
+                    row.querySelector(`#reg-info-${item.id}`).addEventListener('click', () => showStorageInfo(item.id, item.name));
+                } else {
+                    row.querySelector(`#reg-order-${item.id}`).addEventListener('click', () => toggleOrderItem(item.id, item.name, item.img));
+                    if (isAdmin) {
+                        const delBtn = row.querySelector(`#del-reg-${item.id}`);
+                        if (delBtn) {
+                            delBtn.addEventListener('click', () => removeRegularItem(item.id));
+                        }
                     }
                 }
             });
@@ -1204,6 +1268,7 @@
                 storageBtn.classList.toggle('active', isStorageMode);
                 storageBtn.innerText = isStorageMode ? "📦 Exit Storage" : "📦 Storage";
                 renderGridItems();
+                renderRegularItems();
             });
 
             // Theme Toggle Action
@@ -1212,6 +1277,7 @@
             // Regular Items Actions
             document.getElementById('open-regular-btn').addEventListener('click', () => {
                 document.getElementById('regular-modal').style.display = 'flex';
+                renderRegularItems();
             });
             document.getElementById('close-regular-btn').addEventListener('click', () => {
                 document.getElementById('regular-modal').style.display = 'none';
@@ -1282,7 +1348,8 @@
                         password: passInput,
                         activeOrders: [],
                         historyOrders: [],
-                        storageCounts: {}
+                        storageCounts: {},
+                        storageTimestamps: {}
                     };
 
                     await db.collection("accounts").doc(nameInput).set(newAccData);
