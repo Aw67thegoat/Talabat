@@ -338,6 +338,51 @@
             border-color: #d69e2e;
         }
 
+        /* Compact List Storage Pill */
+        .list-storage-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 5px;
+        }
+
+        .list-storage-pill {
+            padding: 3px 9px;
+            border-radius: 8px;
+            border: 1px dashed #d69e2e;
+            background-color: #feebc8;
+            color: #744210;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        [data-theme="dark"] .list-storage-pill {
+            background-color: #3b3012;
+            color: #f6e05e;
+            border-color: #d69e2e;
+        }
+
+        .list-info-btn {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 1px solid #d69e2e;
+            background-color: #feebc8;
+            color: #744210;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        [data-theme="dark"] .list-info-btn {
+            background-color: #3b3012;
+            color: #f6e05e;
+            border-color: #d69e2e;
+        }
+
         .admin-controls {
             display: none;
             gap: 6px;
@@ -399,6 +444,7 @@
             align-items: center;
             justify-content: center;
             background: var(--card-bg);
+            flex-shrink: 0;
         }
 
         .circle-checkbox.checked {
@@ -578,7 +624,7 @@
                 <div class="grid" id="items-grid"></div>
             </div>
 
-            <div id="list-view" style="display: none;">
+            <div id="list-view" style="display: none; padding-top: 16px;">
                 <div id="active-list"></div>
             </div>
         </div>
@@ -873,6 +919,7 @@
             saveAccountToFirebase();
             renderGridItems();
             renderRegularItems();
+            renderActiveList();
         }
 
         function showStorageInfo(id, itemName) {
@@ -973,8 +1020,18 @@
                 row.className = 'list-item';
 
                 let mediaElement = `<img src="${item.img}" onerror="this.src='https://via.placeholder.com/150/e6f2ff/0076ff?text=${item.id}'">`;
+                let storageHtml = '';
+
                 if (item.isCustom) {
                     mediaElement = `<div class="custom-placeholder">Custom</div>`;
+                } else {
+                    const countVal = storageCounts[item.id] !== undefined ? storageCounts[item.id] : "(uncounted)";
+                    storageHtml = `
+                        <div class="list-storage-row">
+                            <span class="list-storage-pill" id="list-stock-${item.key}" title="Tap to update stock">Stock: ${countVal}</span>
+                            <button class="list-info-btn" id="list-info-${item.key}" title="View counted date">i</button>
+                        </div>
+                    `;
                 }
 
                 row.innerHTML = `
@@ -982,11 +1039,17 @@
                         ${mediaElement}
                         <div>
                             <strong>${item.name}</strong>
+                            ${storageHtml}
                         </div>
                     </div>
                     <div class="circle-checkbox" id="check-${item.key}"></div>
                 `;
                 container.appendChild(row);
+
+                if (!item.isCustom) {
+                    row.querySelector(`#list-stock-${item.key}`).addEventListener('click', () => updateStorageCount(item.id, item.name));
+                    row.querySelector(`#list-info-${item.key}`).addEventListener('click', () => showStorageInfo(item.id, item.name));
+                }
 
                 row.querySelector(`#check-${item.key}`).addEventListener('click', (e) => {
                     e.target.classList.add('checked');
