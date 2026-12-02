@@ -639,6 +639,18 @@
         </nav>
     </div>
 
+    <!-- Storage Info Modal -->
+    <div id="storage-info-modal" class="modal">
+        <div class="modal-content" style="text-align: center; max-width: 360px;">
+            <div class="modal-header">
+                <h3>Storage Info</h3>
+                <button class="close-modal" id="close-storage-info-btn" title="Close">&times;</button>
+            </div>
+            <p id="storage-info-text" style="font-size: 16px; margin-bottom: 24px; color: var(--text);"></p>
+            <button class="danger-btn" id="clear-single-storage-btn">Clear This Item's Storage</button>
+        </div>
+    </div>
+
     <!-- Regular Items Modal -->
     <div id="regular-modal" class="modal">
         <div class="modal-content">
@@ -788,6 +800,7 @@
         let isAdmin = false;
         let currentEditingItemId = null;
         let currentSearchQuery = "";
+        let selectedInfoItemId = null;
 
         // Session Persistence Key
         const SESSION_KEY = "bedos_orders_saved_user";
@@ -927,12 +940,28 @@
         }
 
         function showStorageInfo(id, itemName) {
+            selectedInfoItemId = id;
             const timeVal = storageTimestamps[id];
+            const infoTextEl = document.getElementById('storage-info-text');
+            
             if (timeVal) {
-                alert(`"${itemName}" was last counted on: ${timeVal}`);
+                infoTextEl.innerHTML = `<strong>${itemName}</strong> was last counted on:<br><span style="color: var(--primary); font-weight: 600;">${timeVal}</span>`;
             } else {
-                alert(`"${itemName}" has not been counted yet (uncounted).`);
+                infoTextEl.innerHTML = `<strong>${itemName}</strong> has not been counted yet <span style="color: var(--danger);">(uncounted)</span>.`;
             }
+            
+            document.getElementById('storage-info-modal').style.display = 'flex';
+        }
+
+        function clearSingleStorage() {
+            if (selectedInfoItemId === null) return;
+            delete storageCounts[selectedInfoItemId];
+            delete storageTimestamps[selectedInfoItemId];
+            saveAccountToFirebase();
+            renderGridItems();
+            renderRegularItems();
+            renderActiveList();
+            document.getElementById('storage-info-modal').style.display = 'none';
         }
 
         function clearAllStorage() {
@@ -1352,6 +1381,10 @@
             });
 
             clearStorageBtn.addEventListener('click', clearAllStorage);
+            document.getElementById('clear-single-storage-btn').addEventListener('click', clearSingleStorage);
+            document.getElementById('close-storage-info-btn').addEventListener('click', () => {
+                document.getElementById('storage-info-modal').style.display = 'none';
+            });
 
             // Theme Toggle Action
             document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
